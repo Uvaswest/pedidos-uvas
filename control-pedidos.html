@@ -366,15 +366,29 @@ function renderListas(){
 
   renderKpis(pedidos.filter(function(p){ return p.EstadoPedido !== 'Cerrado'; }));
 
-  activos.sort(function(a,b){
+  // Los recién ingresados (todavía sin procesar) van siempre primero, del más nuevo al más viejo.
+  // El resto de los activos sigue ordenado por urgencia, como antes.
+  var nuevos = activos.filter(function(p){ return p.EstadoPedido === 'Ingresado'; });
+  var enCurso = activos.filter(function(p){ return p.EstadoPedido !== 'Ingresado'; });
+
+  nuevos.sort(function(a,b){ return new Date(b.FechaIngreso) - new Date(a.FechaIngreso); });
+  enCurso.sort(function(a,b){
     var ua = calcularUrgencia(a), ub = calcularUrgencia(b);
     if (ORDEN_NIVEL[ua.nivel] !== ORDEN_NIVEL[ub.nivel]) return ORDEN_NIVEL[ua.nivel] - ORDEN_NIVEL[ub.nivel];
     return (ua.dias||0) - (ub.dias||0);
   });
   cerrados.sort(function(a,b){ return new Date(b.FechaIngreso) - new Date(a.FechaIngreso); });
 
-  document.getElementById('lista-activos').innerHTML = activos.length
-    ? activos.map(renderTarjeta).join('')
+  var htmlActivos = '';
+  if (nuevos.length) {
+    htmlActivos += '<div class="grupo-titulo">Recién ingresados</div>' + nuevos.map(renderTarjeta).join('');
+  }
+  if (enCurso.length) {
+    if (nuevos.length) htmlActivos += '<div class="grupo-titulo">En curso</div>';
+    htmlActivos += enCurso.map(renderTarjeta).join('');
+  }
+  document.getElementById('lista-activos').innerHTML = htmlActivos
+    ? htmlActivos
     : '<p class="vacio">No hay pedidos activos con este filtro.</p>';
 
   document.getElementById('titulo-cerrados').style.display = cerrados.length ? 'block' : 'none';
